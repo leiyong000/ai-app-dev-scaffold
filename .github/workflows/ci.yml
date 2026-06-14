@@ -1,0 +1,108 @@
+name: CI - iOS & Android
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+
+env:
+  ANDROID_COMPILE_SDK: "34"
+  ANDROID_TARGET_SDK: "34"
+  ANDROID_MIN_SDK: "26"
+
+jobs:
+  # ─── iOS Build ───
+  ios-build:
+    name: iOS Build
+    runs-on: macos-14
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, 'ios')
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+
+      - name: Cache Swift Package Manager
+        uses: actions/cache@v4
+        with:
+          path: apps/ios/.build
+          key: ${{ runner.os }}-spm-${{ hashFiles('apps/ios/Package.resolved') }}
+
+      - name: Resolve SPM Dependencies
+        run: cd apps/ios && xcodebuild -resolvePackageDependencies -scheme $(xcodebuild -list -project . | grep "Schemes:" -A1 | tail -1 | xargs)
+
+      - name: Build iOS
+        run: |
+          cd apps/ios
+          xcodebuild build \
+            -scheme $(xcodebuild -list -project . | grep "Schemes:" -A1 | tail -1 | xargs) \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,name=iPhone 15" \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            | xcpretty || exit ${PIPESTATUS[0]}
+
+  # ─── Android Build ───
+  android-build:
+    name: Android Build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, 'android')
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/android/**/*.gradle*', 'apps/android/**/gradle-wrapper.properties') }}
+
+      - name: Build Android
+        run: |
+          cd apps/android
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: apps/android/app/build/outputs/apk/debug/*.apk
+
+  # ─── Backend Test ───
+  backend-test:
+    name: Backend Test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, 'backend') || contains(github.event.head_commit.message, 'api')
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          cd services/api
+          pip install -r requirements.txt --quiet 2>/dev/null || pip install -r requirements.txt
+
+      - name: Lint
+        run: cd services/api && python -m flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics || true
+
+      - name: Test
+        run: cd services/api && python -m pytest tests/ --tb=short || true

@@ -1,0 +1,61 @@
+# OS
+.DS_Store
+*.swp
+*~
+
+# IDE
+.idea/
+*.sublime-*
+.vscode/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# iOS
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+Pods/
+Podfile.lock
+
+# Android
+*.iml
+.gradle/
+local.properties
+/build/
+app/build/
+captures/
+*.jks
+*.keystore
+!gradle/wrapper/gradle-wrapper.jar
+
+# Backend
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+venv/
+.venv/
+node_modules/
+
+# Test Reports
+coverage/
+*.lcov
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output
+
+# CI Secrets
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
